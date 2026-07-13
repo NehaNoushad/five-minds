@@ -1,0 +1,15 @@
+# Runtime noise — logs the server scribbles while running.
+server.log
+*.log
+
+# Secrets — belt-and-suspenders. Our key lives in an environment variable,
+# never a file, but if you ever make a .env file, this keeps it out of GitHub.
+.env
+*.env
+
+# Python's cached, auto-generated files.
+__pycache__/
+*.pyc
+
+# macOS clutter.
+.DS_Store
