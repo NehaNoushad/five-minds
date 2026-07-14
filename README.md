@@ -7,9 +7,9 @@ Pick a mind, type, and watch the answer stream in live — word by word.
 |------|--------------|
 | 🧘 Calm-Down Rewriter | Rewrites an angry message into one you won't regret sending |
 | 🎭 Excuse Generator | Invents a creative excuse to get you out of anything |
-| 🔮 Fortune Reader | Draws three tarot cards and gives you a reading |
 | 🧒 Explain Like I'm 5 | Turns anything confusing into something simple |
 | 🔥 Roast / Hype Bot | Roasts you, then hypes you back up |
+| ✨ Your Own | Write your own personality on the spot and chat with it |
 
 ## How it works
 
@@ -25,23 +25,24 @@ The frontend never sees the key — it just asks the backend to talk to the mode
 on its behalf. Each personality is simply a different *system instruction* (a
 hidden prompt) swapped in on the backend.
 
-The app is **model-agnostic**: it currently uses Google's Gemini, but swapping to
-a different provider only touches a few lines in `app.py`.
+The app is **model-agnostic**: it currently uses [Groq](https://groq.com)
+(running Meta's Llama), but swapping to a different provider only touches a few
+lines in `app.py`. It has already been swapped between three providers this way.
 
 ## Run it yourself
 
 1. **Install the dependencies:**
    ```bash
-   python3 -m pip install --user flask google-genai
+   python3 -m pip install --user flask groq
    ```
 
-2. **Get a free API key** from [Google AI Studio](https://aistudio.google.com)
+2. **Get a free API key** from [Groq](https://console.groq.com)
    (free tier, no credit card needed).
 
 3. **Run the server**, passing your key in as an environment variable —
    never paste it into the code:
    ```bash
-   GEMINI_API_KEY="your-key-here" python3 app.py
+   GROQ_API_KEY="your-key-here" python3 app.py
    ```
 
 4. Open **http://localhost:8000** in your browser.

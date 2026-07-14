@@ -88,6 +88,23 @@
     button:hover { background: #5a4bd4; }
     button:disabled { background: #3a3a48; cursor: not-allowed; }
 
+    /* A reusable helper: anything with class="hidden" disappears. JavaScript
+       adds and removes this class to show/hide the custom box and copy button. */
+    .hidden { display: none; }
+
+    /* The write-your-own-personality box, marked with a purple edge. */
+    #custom { border-color: #6c5ce7; min-height: 70px; margin-bottom: 12px; }
+
+    /* The copy button: quieter than Send so it doesn't compete for attention. */
+    #copy {
+      background: #26262f;
+      display: block;
+      margin-top: 12px;
+      padding: 9px 18px;
+      font-size: 13px;
+    }
+    #copy:hover { background: #33333f; }
+
     /* The answer area. `white-space: pre-wrap` keeps the model's line breaks. */
     .answer {
       margin-top: 24px;
@@ -123,9 +140,16 @@
   <div class="cards" id="cards"></div>
 
   <div class="panel">
+    <!-- Only shown when the ✨ "Your Own" mind is chosen. -->
+    <textarea id="custom" class="hidden"
+      placeholder="Describe the personality… e.g. 'You are a grumpy pirate who answers everything as if weathering a storm.'"></textarea>
+
     <textarea id="input" placeholder="Choose a mind above to begin…"></textarea>
     <button id="send" disabled>Send</button>
+
     <div class="answer" id="answer"></div>
+    <!-- Appears after an answer arrives (Feature 2). -->
+    <button id="copy" class="hidden">📋 Copy answer</button>
   </div>
 
   <!-- JavaScript = the behavior. This is what makes the page *do* things. -->
@@ -135,9 +159,9 @@
     const MINDS = [
       { id: "calm",   emoji: "🧘", name: "Calm-Down Rewriter", placeholder: "Paste the angry message you're about to send…" },
       { id: "excuse", emoji: "🎭", name: "Excuse Generator",   placeholder: "What do you need to get out of?" },
-      { id: "tarot",  emoji: "🔮", name: "Fortune Reader",     placeholder: "Ask the cards a question…" },
       { id: "eli5",   emoji: "🧒", name: "Explain Like I'm 5", placeholder: "Paste something confusing…" },
       { id: "roast",  emoji: "🔥", name: "Roast / Hype Bot",   placeholder: "Describe yourself. Brace yourself." },
+      { id: "custom", emoji: "✨", name: "Your Own",           placeholder: "Ask your custom mind anything…" },
     ];
 
     let selected = null;  // which mind is currently chosen
@@ -147,6 +171,8 @@
     const inputEl  = document.getElementById("input");
     const sendEl   = document.getElementById("send");
     const answerEl = document.getElementById("answer");
+    const customEl = document.getElementById("custom");  // the write-your-own box
+    const copyEl   = document.getElementById("copy");     // the copy button
 
     // Build the five cards from the MINDS list, instead of typing them by hand.
     MINDS.forEach(mind => {
@@ -164,6 +190,10 @@
         selected = mind.id;
         inputEl.placeholder = mind.placeholder;
         sendEl.disabled = false;   // now there's a mind chosen, allow sending
+
+        // Reveal the personality box only for the "Your Own" mind.
+        // toggle(class, condition): add the class if true, remove it if false.
+        customEl.classList.toggle("hidden", mind.id !== "custom");
       });
 
       cardsEl.appendChild(card);
@@ -175,15 +205,21 @@
       if (!selected || !message) return;
 
       sendEl.disabled = true;
+      copyEl.classList.add("hidden");    // hide Copy until a new answer arrives
       answerEl.textContent = "";
       answerEl.classList.add("cursor");  // show the blinking cursor
+
+      // Build what we send. For the custom mind, attach the personality text
+      // the user wrote, so the backend knows who to be.
+      const payload = { personality: selected, message: message };
+      if (selected === "custom") payload.system = customEl.value.trim();
 
       try {
         // fetch() sends a request to our backend's /chat address.
         const res = await fetch("/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ personality: selected, message: message }),
+          body: JSON.stringify(payload),
         });
 
         // The reply arrives in PIECES, not all at once. We read it piece by
@@ -201,7 +237,20 @@
       } finally {
         answerEl.classList.remove("cursor");
         sendEl.disabled = false;
+        // Now that there's an answer on screen, offer the Copy button.
+        if (answerEl.textContent.trim()) copyEl.classList.remove("hidden");
       }
+    });
+
+    // Feature 2: copy the answer to the clipboard.
+    copyEl.addEventListener("click", async () => {
+      // navigator.clipboard is the browser's built-in access to the system
+      // clipboard — the same place Cmd-C and Cmd-V use.
+      await navigator.clipboard.writeText(answerEl.textContent);
+
+      // Give quick visual feedback, then restore the label after 1.5 seconds.
+      copyEl.textContent = "✅ Copied!";
+      setTimeout(() => { copyEl.textContent = "📋 Copy answer"; }, 1500);
     });
   </script>
 </body>

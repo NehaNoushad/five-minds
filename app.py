@@ -1,7 +1,6 @@
 import os
 from flask import Flask, request, Response, send_from_directory
-from google import genai
-from google.genai import types
+from groq import Groq
 
 app = Flask(__name__)
 
@@ -23,12 +22,6 @@ MINDS = {
         "get out of. Invent one gloriously creative, slightly over-the-top excuse "
         "that is still just barely plausible. Keep it to 2-3 sentences. Be funny."
     ),
-    "tarot": (
-        "You are a mysterious, poetic fortune teller reading tarot. The user asks "
-        "a question. Draw three imaginary cards, name each one, and weave them "
-        "into a short, evocative reading. Be atmospheric and a little cryptic, "
-        "but ultimately kind. Never break character."
-    ),
     "eli5": (
         "You explain things like the reader is five years old: warm, simple, and "
         "using everyday analogies (toys, animals, food). No jargon. The user will "
@@ -43,12 +36,12 @@ MINDS = {
 }
 
 # Create the model client once. It reads your secret key from the
-# GEMINI_API_KEY environment variable — the key is NEVER written in this
+# GROQ_API_KEY environment variable — the key is NEVER written in this
 # file, and NEVER sent to the browser.
-HAS_KEY = bool(os.environ.get("GEMINI_API_KEY"))
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"]) if HAS_KEY else None
+HAS_KEY = bool(os.environ.get("GROQ_API_KEY"))
+client = Groq(api_key=os.environ["GROQ_API_KEY"]) if HAS_KEY else None
 
-MODEL = "gemini-2.0-flash"  # Google's fast, free-tier model
+MODEL = "llama-3.3-70b-versatile"  # a capable open model, free on Groq
 
 
 @app.route("/")
@@ -63,16 +56,22 @@ def chat():
     personality = data.get("personality")
     message = data.get("message", "")
 
-    system_prompt = MINDS.get(personality)
-    if system_prompt is None:
-        return Response("Unknown personality.", status=400)
+    # The five built-in minds look up their instruction from MINDS. The sixth,
+    # "custom", carries its instruction from the browser in the "system" field —
+    # the user wrote it themselves. Fall back to a plain assistant if empty.
+    if personality == "custom":
+        system_prompt = data.get("system", "").strip() or "You are a helpful assistant."
+    else:
+        system_prompt = MINDS.get(personality)
+        if system_prompt is None:
+            return Response("Unknown personality.", status=400)
 
     # Friendly message if you haven't added your key yet, so the page still
     # visibly "works" while you're setting up.
     if not HAS_KEY:
         return Response(
             "🔑 No API key yet! I'm the placeholder reply. Once you set "
-            "GEMINI_API_KEY and restart, the real model answers here.",
+            "GROQ_API_KEY and restart, the real model answers here.",
             mimetype="text/plain",
         )
 
@@ -80,21 +79,28 @@ def chat():
     # them. Flask streams each piece to the browser the instant it arrives —
     # that's why you see the answer typed out live instead of all at once.
     #
-    # Note the naming: what Anthropic called the "system" prompt, Google calls
-    # the "system_instruction" — same idea (the hidden personality), different
-    # label. The user's message goes in "contents".
+    # Groq's style: the personality and the user's message are both sent as
+    # "messages", each tagged with a role. The "system" message is the hidden
+    # personality; the "user" message is what was typed.
     def generate():
-        stream = client.models.generate_content_stream(
-            model=MODEL,
-            contents=message,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                max_output_tokens=1024,
-            ),
-        )
-        for chunk in stream:
-            if chunk.text:
-                yield chunk.text
+        try:
+            stream = client.chat.completions.create(
+                model=MODEL,
+                max_tokens=1024,
+                stream=True,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": message},
+                ],
+            )
+            for chunk in stream:
+                text = chunk.choices[0].delta.content
+                if text:
+                    yield text
+        except Exception as e:
+            # If the model call fails, show the reason in the browser instead
+            # of a silent blank reply. (Lesson learned the hard way.)
+            yield f"\n\n⚠️ The model call failed: {e}"
 
     return Response(generate(), mimetype="text/plain")
 
@@ -104,5 +110,5 @@ if __name__ == "__main__":
     # intercept our requests with a 403 before Flask ever sees them.
     print("Five Minds running at  http://localhost:8000")
     if not HAS_KEY:
-        print("⚠️  No GEMINI_API_KEY set — using placeholder replies for now.")
+        print("⚠️  No GROQ_API_KEY set — using placeholder replies for now.")
     app.run(port=8000, debug=True)
