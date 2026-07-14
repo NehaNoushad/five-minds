@@ -4,6 +4,10 @@ from groq import Groq
 
 app = Flask(__name__)
 
+# Absolute path to this file's folder, so index.html is found no matter what
+# the working directory is — important once this runs on Vercel's servers.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 # ---------------------------------------------------------------------------
 # The five minds. Each is a "system prompt": a hidden instruction that tells
 # the model WHO to be before it ever sees the user's message. This dictionary
@@ -47,7 +51,7 @@ MODEL = "llama-3.3-70b-versatile"  # a capable open model, free on Groq
 @app.route("/")
 def home():
     # Serve the web page itself.
-    return send_from_directory(".", "index.html")
+    return send_from_directory(BASE_DIR, "index.html")
 
 
 @app.route("/chat", methods=["POST"])
